@@ -53,7 +53,32 @@ was exercised by the final suite.
 
 The macOS target shares the domain, SwiftData record types and mutation
 boundary with iPhone and iPad, but has a separate native SwiftUI window
-composition using NavigationSplitView. Selection, stage filtering and editor
-presentation remain desktop view state; mutation and workflow rules stay in
-the common store. Each platform's app target owns its own local data store;
+composition using NavigationSplitView. Selection and editor presentation remain per-window desktop view state; stage
+filtering uses the shared app-owned preference, while mutation and workflow
+rules stay in the common store. Each platform's app target owns its own local data store;
 there is no cross-device synchronization.
+
+
+## Schedule presentation preference
+
+The app root owns a single main-actor `@Observable SchedulePreferences`
+instance through `@State`; both native platforms inject it into the view
+environment. The mobile stage picker uses `@Bindable` to project the
+existing reference into a two-way selection binding; Mac sidebar buttons
+mutate the same preference directly. There is no duplicate view model or
+SwiftData schema migration.
+
+The optional stage value defaults to all stages and reads/writes one
+app-specific UserDefaults key. Unknown stored values fall back to all
+stages. A filtered projection preserves the original group and item order
+and removes empty days; records, IDs, global stage totals and the seven-day
+overview remain unchanged. Rescheduling preserves stable UUID selection.
+An explicit filter change may clear an incompatible Mac detail selection;
+after a successful create or workflow edit which would hide the affected
+item, the filter resets to all so the item remains visible.
+
+The preference is per application installation, not cloud sync. DEBUG
+hosted/UI-test launches use a memory-only preference, and unit tests inject
+unique disposable UserDefaults suites rather than changing standard defaults.
+The shared privacy manifest declares app-only UserDefaults access, reason
+CA92.1 ([Apple documentation](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitypereasons)).

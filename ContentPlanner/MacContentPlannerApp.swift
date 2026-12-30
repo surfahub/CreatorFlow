@@ -5,6 +5,7 @@ import SwiftUI
 @MainActor
 struct MacContentPlannerApp: App {
     @State private var bootstrap: Result<ContentStore, Error>
+    @State private var schedulePreferences = SchedulePreferences.forApp()
 
     init() {
         _bootstrap = State(initialValue: Self.makeStore())
@@ -16,6 +17,7 @@ struct MacContentPlannerApp: App {
                 switch bootstrap {
                 case .success(let store):
                     MacContentView(store: store)
+                    .environment(schedulePreferences)
                 case .failure:
                     ContentUnavailableView {
                         Label("Workspace unavailable", systemImage: "exclamationmark.triangle")

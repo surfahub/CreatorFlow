@@ -24,6 +24,7 @@ private enum Ink {
 struct ContentView: View {
     let store: ContentStore
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(SchedulePreferences.self) private var schedulePreferences
     @State private var selectedID: UUID?
     @State private var editor: EditorRequest?
     @State private var error: String?
@@ -46,9 +47,11 @@ struct ContentView: View {
                     guard let item = store.items.first(where: { $0.id == id }) else { throw ContentStoreError.missingItem }
                     try store.edit(item, title: title, format: format, campaign: campaign,
                                    scheduledAt: date, brief: brief, caption: caption)
+                    revealEditedItem(id)
                 } else {
                     let created = try store.create(title: title, format: format, campaign: campaign,
                                                    scheduledAt: date, brief: brief, caption: caption)
+                    schedulePreferences.reveal(created)
                     selectedID = created.id
                 }
             }
@@ -215,17 +218,28 @@ struct ContentView: View {
     }
 
     private var schedule: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        @Bindable var preferences = schedulePreferences
+        let groups = orderedGroups
+        return VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Schedule")
                     .font(.system(.title, design: .serif, weight: .bold))
                     .foregroundStyle(Ink.text)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Text("\(store.items.count) ITEMS")
+                Text("\(groups.reduce(0) { $0 + $1.items.count }) ITEMS")
                     .font(.system(.caption2, design: .monospaced, weight: .medium))
                     .foregroundStyle(Ink.muted)
             }
+            Picker("Schedule stage", selection: $preferences.stage) {
+                Text("All stages").tag(ContentStage?.none)
+                ForEach(ContentStage.allCases) { stage in
+                    Text(stage.rawValue).tag(Optional(stage))
+                }
+            }
+            .pickerStyle(.menu)
+            .tint(Ink.violet)
+            .accessibilityIdentifier("schedule-stage-filter")
             if store.items.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
                     Image(systemName: "square.and.pencil")
@@ -242,8 +256,21 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(20)
                 .studioPanel()
+            } else if groups.isEmpty {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("No matching content", systemImage: "line.3.horizontal.decrease.circle")
+                        .font(.headline)
+                    Text("Choose another stage or show every scheduled entry.")
+                        .font(.subheadline)
+                        .foregroundStyle(Ink.muted)
+                    Button("Show all stages") { schedulePreferences.stage = nil }
+                        .buttonStyle(StudioButtonStyle())
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(20)
+                .studioPanel()
             } else {
-                ForEach(orderedGroups, id: \.day) { group in
+                ForEach(groups, id: \.day) { group in
                     VStack(alignment: .leading, spacing: 9) {
                         HStack(alignment: .firstTextBaseline) {
                             Text(dayLabel(group.day))
@@ -263,9 +290,15 @@ struct ContentView: View {
         }
     }
 
+    private func revealEditedItem(_ id: UUID) {
+        if let fresh = store.items.first(where: { $0.id == id }) {
+            schedulePreferences.reveal(fresh)
+        }
+    }
+
     private var orderedGroups: [ScheduleGroup] {
         let today = Calendar.current.startOfDay(for: Date.now)
-        return store.groups().sorted { left, right in
+        return schedulePreferences.visibleGroups(store.groups()).sorted { left, right in
             let lp = left.day < today, rp = right.day < today
             if lp != rp { return !lp }
             return lp ? left.day > right.day : left.day < right.day
@@ -465,7 +498,10 @@ struct ContentView: View {
                 ForEach(Array(PrepStep.allCases.enumerated()), id: \.element) { index, step in
                     let done = item.completedSteps.contains(step)
                     Button {
-                        perform { try store.toggle(step, in: item) }
+                        perform {
+                            try store.toggle(step, in: item)
+                            revealEditedItem(item.id)
+                        }
                     } label: {
                         HStack(spacing: 12) {
                             Image(systemName: done ? "checkmark.square.fill" : "square")
@@ -519,7 +555,10 @@ struct ContentView: View {
                 }
                 ForEach(nextStages(item.stage)) { stage in
                     Button {
-                        perform { try store.transition(item, to: stage) }
+                        perform {
+                            try store.transition(item, to: stage)
+                            revealEditedItem(item.id)
+                        }
                     } label: {
                         HStack {
                             Text(actionName(stage))

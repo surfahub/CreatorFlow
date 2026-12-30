@@ -5,6 +5,7 @@ import SwiftData
 @MainActor
 struct ContentPlannerApp: App {
     @State private var bootstrap: Result<ContentStore, Error>
+    @State private var schedulePreferences = SchedulePreferences.forApp()
 
     init() {
         _bootstrap = State(initialValue: Self.makeStore())
@@ -15,6 +16,7 @@ struct ContentPlannerApp: App {
             switch bootstrap {
             case .success(let store):
                 ContentView(store: store)
+                    .environment(schedulePreferences)
                     .preferredColorScheme(.dark)
             case .failure:
                 ContentUnavailableView {

@@ -41,7 +41,7 @@ private enum MacInk {
 struct MacContentView: View {
     let store: ContentStore
     @State private var selectedID: UUID?
-    @State private var stageFilter: ContentStage?
+    @Environment(SchedulePreferences.self) private var schedulePreferences
     @State private var editor: MacEditorRequest?
     @State private var deleteID: UUID?
     @State private var error: String?
@@ -89,9 +89,10 @@ struct MacContentView: View {
                 if let id = request.itemID {
                     guard let fresh = store.items.first(where: { $0.id == id }) else { throw ContentStoreError.missingItem }
                     try store.edit(fresh, title: title, format: format, campaign: campaign, scheduledAt: date, brief: brief, caption: caption)
+                    revealEditedItem(id)
                 } else {
                     let fresh = try store.create(title: title, format: format, campaign: campaign, scheduledAt: date, brief: brief, caption: caption)
-                    stageFilter = nil
+                    schedulePreferences.reveal(fresh)
                     selectedID = fresh.id
                 }
             }
@@ -119,8 +120,12 @@ struct MacContentView: View {
         }
         .onAppear {
             if selectedID == nil {
-                selectedID = store.items.first(where: { $0.stage != .published })?.id ?? store.items.first?.id
+                let visible = store.items.filter { schedulePreferences.includes($0) }
+                selectedID = visible.first(where: { $0.stage != .published })?.id ?? visible.first?.id
             }
+        }
+        .onChange(of: schedulePreferences.stage) {
+            if let item = selected, !schedulePreferences.includes(item) { selectedID = nil }
         }
         .accessibilityIdentifier("mac-planner")
     }
@@ -204,12 +209,9 @@ struct MacContentView: View {
 
     private func filterButton(_ stage: ContentStage?) -> some View {
         let count = store.items.filter { stage == nil || $0.stage == stage }.count
-        let isSelected = stageFilter == stage
+        let isSelected = schedulePreferences.stage == stage
         return Button {
-            stageFilter = stage
-            if let item = selected, let stage, item.stage != stage {
-                selectedID = nil
-            }
+            schedulePreferences.stage = stage
         } label: {
             HStack(spacing: 9) {
                 Circle()
@@ -234,13 +236,15 @@ struct MacContentView: View {
         .accessibilityIdentifier("mac-filter-\(stage?.rawValue.lowercased() ?? "all")")
     }
 
+    private func revealEditedItem(_ id: UUID) {
+        if let fresh = store.items.first(where: { $0.id == id }) {
+            schedulePreferences.reveal(fresh)
+        }
+    }
+
     private var displayedGroups: [ScheduleGroup] {
         let today = Calendar.current.startOfDay(for: .now)
-        return store.groups()
-            .map { group in
-                ScheduleGroup(day: group.day, items: group.items.filter { stageFilter == nil || $0.stage == stageFilter })
-            }
-            .filter { !$0.items.isEmpty }
+        return schedulePreferences.visibleGroups(store.groups())
             .sorted { left, right in
                 let lp = left.day < today
                 let rp = right.day < today
@@ -262,6 +266,9 @@ struct MacContentView: View {
                         .font(.subheadline)
                         .foregroundStyle(MacInk.muted)
                         .multilineTextAlignment(.center)
+                    if schedulePreferences.stage != nil {
+                        Button("Show all stages") { schedulePreferences.stage = nil }
+                    }
                     Button("New content") {
                         editor = MacEditorRequest(itemID: nil)
                     }
@@ -443,6 +450,7 @@ struct MacContentView: View {
                             guard let fresh = store.items.first(where: { $0.id == item.id }) else { throw ContentStoreError.missingItem }
                             if desired != fresh.completedSteps.contains(step) {
                                 try store.toggle(step, in: fresh)
+                                revealEditedItem(item.id)
                             }
                         }
                     }
@@ -487,7 +495,7 @@ struct MacContentView: View {
                             perform {
                                 guard let fresh = store.items.first(where: { $0.id == item.id }) else { throw ContentStoreError.missingItem }
                                 try store.transition(fresh, to: stage)
-                                if let stageFilter, stageFilter != stage { self.stageFilter = nil }
+                                revealEditedItem(item.id)
                             }
                         } label: {
                             Text(actionName(stage))

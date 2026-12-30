@@ -209,4 +209,60 @@ struct ContentPlannerTests {
         }
     }
 
+
+    @Test func schedulePreferencePersistsInIsolatedDefaultsAndResetsToAll() throws {
+        let suite = "CreatorFlow.ScheduleTests." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = SchedulePreferences(defaults: defaults)
+        #expect(preferences.stage == nil)
+        preferences.stage = .ready
+        let reopenedDefaults = try #require(UserDefaults(suiteName: suite))
+        let reopened = SchedulePreferences(defaults: reopenedDefaults)
+        #expect(reopened.stage == .ready)
+        reopened.stage = nil
+        #expect(SchedulePreferences(defaults: defaults).stage == nil)
+        #expect(defaults.object(forKey: SchedulePreferences.stageKey) == nil)
+        defaults.set("unknown-future-stage", forKey: SchedulePreferences.stageKey)
+        #expect(SchedulePreferences(defaults: defaults).stage == nil)
+    }
+
+    @Test func filteredSchedulePreservesUUIDAcrossRescheduleAndDropsEmptyDays() throws {
+        let store = try memoryStore()
+        let first = try makeItem(store)
+        let second = try store.create(title: "Second", format: .post, campaign: "",
+            scheduledAt: fixedDate.addingTimeInterval(86400), brief: "", caption: "Caption")
+        try store.transition(second, to: .draft)
+        let preferences = SchedulePreferences(defaults: nil)
+        #expect(preferences.visibleGroups(store.groups()).flatMap(\.items).map(\.id) == [first.id, second.id])
+        preferences.stage = .idea
+        #expect(preferences.visibleGroups(store.groups()).count == 1)
+        let selectedID = first.id
+        let movedDate = fixedDate.addingTimeInterval(86400 * 3)
+        try store.edit(first, title: first.title, format: first.format, campaign: first.campaign,
+                       scheduledAt: movedDate, brief: first.brief, caption: first.caption)
+        let movedGroups = preferences.visibleGroups(store.groups())
+        #expect(movedGroups.count == 1)
+        #expect(movedGroups.first?.day == utc.startOfDay(for: movedDate))
+        #expect(movedGroups.first?.items.first?.id == selectedID)
+        #expect(preferences.stage == .idea)
+        #expect(store.items.count == 2)
+        preferences.stage = nil
+        #expect(preferences.visibleGroups(store.groups()).flatMap(\.items).map(\.id) == [second.id, selectedID])
+    }
+
+    @Test func revealingEditedItemClearsOnlyIncompatibleFilter() throws {
+        let store = try memoryStore()
+        let item = try makeItem(store)
+        let preferences = SchedulePreferences(defaults: nil)
+        preferences.stage = .idea
+        preferences.reveal(item)
+        #expect(preferences.stage == .idea)
+        try store.transition(item, to: .draft)
+        let updated = try current(item, in: store)
+        preferences.reveal(updated)
+        #expect(preferences.stage == nil)
+        #expect(preferences.visibleGroups(store.groups()).flatMap(\.items).map(\.id) == [item.id])
+    }
+
 }

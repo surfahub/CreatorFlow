@@ -115,3 +115,40 @@ xcodebuild -project ContentPlanner.xcodeproj -scheme ContentPlannerMac \
   -archivePath .build/ContentPlannerMac-Local.xcarchive \
   CODE_SIGNING_ALLOWED=NO archive
 ```
+
+
+## Persisted schedule stage filter — December 30, 2026
+
+Verified against baseline commit 7a9f7a1; SwiftData schema and prior captures
+unchanged. New shared preference is app-local and defaults to all stages.
+
+- Native macOS hosted suite: **13 passed, 0 failed, 0 skipped** (10 baseline
+  + three new regression cases), confirmed from the final Xcode result bundle.
+- New cases cover isolated UserDefaults reload/reset/unknown values, filtering
+  and rescheduling while keeping the same record UUID, and clearing only an
+  incompatible filter to reveal an edited item. These are domain/selection
+  identity checks, not automated desktop interaction tests.
+- iOS/iPadOS Debug app and both test targets: **build-for-testing succeeded**
+  for the arm64 iOS simulator destination. No simulator was booted and no
+  updated iOS UI tests, real picker interaction, screenshots, physical device
+  or new Release archive was run.
+- PrivacyInfo.xcprivacy passed plist validation; CA92.1 was present in both
+  final build products. No new collection or tracking declarations.
+
+The final macOS log again emitted SQLite's `vnode unlinked while in use`
+and `invalidated open fd` for the existing temporary
+`EmptyWorkspace.store-shm` disk-test sidecar during cleanup. All assertions
+passed; this is the baseline fixture cleanup warning, not a newly observed
+production data issue. The log is not described as warning-free.
+
+Local ignored result: `.build/CreatorFlow-StageFilter-FinalMacTests.xcresult`.
+Build log: `.build/StageFilter-FinaliOSBuild.log`.
+
+```sh
+xcodebuild -project ContentPlanner.xcodeproj -scheme ContentPlannerMac   -destination 'platform=macOS,arch=arm64' -jobs 2   CODE_SIGN_IDENTITY=- test
+
+xcodebuild -project ContentPlanner.xcodeproj -scheme ContentPlanner   -destination 'generic/platform=iOS Simulator' -jobs 2   ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build-for-testing
+```
+
+The baseline screenshots and Release archives above are historical evidence,
+not screenshots or archives of this change.

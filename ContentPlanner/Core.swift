@@ -163,6 +163,54 @@ struct ScheduleGroup: Identifiable {
     var id: Date { day }
 }
 
+/// One presentation preference per app, independent of the SwiftData schema.
+@MainActor @Observable
+final class SchedulePreferences {
+    static let stageKey = "CreatorFlow.schedule.stage.v1"
+    @ObservationIgnored private let defaults: UserDefaults?
+
+    var stage: ContentStage? {
+        didSet {
+            guard stage != oldValue else { return }
+            if let stage { defaults?.set(stage.rawValue, forKey: Self.stageKey) }
+            else { defaults?.removeObject(forKey: Self.stageKey) }
+        }
+    }
+
+    init(defaults: UserDefaults? = .standard) {
+        self.defaults = defaults
+        stage = defaults?.string(forKey: Self.stageKey).flatMap(ContentStage.init(rawValue:))
+    }
+
+    static func forApp() -> SchedulePreferences {
+        #if DEBUG
+        // Hosted/UI tests must not read or change the person's real preferences.
+        if ProcessInfo.processInfo.arguments.contains("--ui-testing")
+            || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+            return SchedulePreferences(defaults: nil)
+        }
+        #endif
+        return SchedulePreferences()
+    }
+
+    func includes(_ item: ContentItem) -> Bool {
+        stage == nil || item.stage == stage
+    }
+
+    func visibleGroups(_ groups: [ScheduleGroup]) -> [ScheduleGroup] {
+        groups.compactMap { group in
+            let visible = group.items.filter { includes($0) }
+            return visible.isEmpty ? nil : ScheduleGroup(day: group.day, items: visible)
+        }
+    }
+
+    /// After a successful creation or workflow edit, keep the affected item
+    /// visible rather than leaving a newly selected detail outside the filter.
+    func reveal(_ item: ContentItem) {
+        if !includes(item) { stage = nil }
+    }
+}
+
 @MainActor
 @Observable
 final class ContentStore {
