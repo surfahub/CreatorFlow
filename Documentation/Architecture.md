@@ -82,3 +82,31 @@ hosted/UI-test launches use a memory-only preference, and unit tests inject
 unique disposable UserDefaults suites rather than changing standard defaults.
 The shared privacy manifest declares app-only UserDefaults access, reason
 CA92.1 ([Apple documentation](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitypereasons)).
+
+
+## Authenticated schedule count App Intent
+
+Both application targets compile `UpcomingScheduleCountIntent` and
+`CreatorFlowShortcuts`. The intent returns a typed Int and a minimal dialog.
+The seven-calendar-day window includes today, excludes the boundary at the
+start of day eight and excludes Published content. It uses the store's
+injected clock and session calendar (including DST). It does not consult
+the stage preference or return title, caption, campaign or record IDs.
+
+The app bootstrap installs its successfully opened, main-actor ContentStore
+in a weak process-local `ScheduleIntentAccess` reference. A bootstrap failure
+clears that reference; subsequent retry supplies the replacement store.
+The intent runs on the main actor against existing committed value snapshots;
+it never creates its own model container, opens a separate disk path, changes
+the selected item, seeds independently, or writes a record. A missing workspace
+throws instead of returning a misleading zero. Tests inject a separate access
+object rather than modifying app-global registration.
+
+Foreground execution is requested via supportedModes on iOS/macOS 26+ and
+openAppWhenRun for older deployment targets. The intent requires local device
+authentication. No new entitlements, App Groups, background extension, schema
+migration or privacy manifest changes are needed. The requested count is
+returned to the OS; there is no app-managed external transfer. The actual
+OS-mediated launch, registration and authentication behavior has not been
+exercised. See [Apple's App Intent runtime modes](https://developer.apple.com/documentation/appintents/configuring-the-runtime-behavior-of-your-app-intents)
+and [local device authentication](https://developer.apple.com/documentation/appintents/intentauthenticationpolicy/requireslocaldeviceauthentication).

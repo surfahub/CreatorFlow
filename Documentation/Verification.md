@@ -152,3 +152,49 @@ xcodebuild -project ContentPlanner.xcodeproj -scheme ContentPlanner   -destinati
 
 The baseline screenshots and Release archives above are historical evidence,
 not screenshots or archives of this change.
+
+
+## Upcoming Content Count App Intent — December 30, 2026
+
+All 37 existing tracked blobs were matched against published baseline
+741175fea01b13725d05a566ca7b80b4008ba0b6 before edits, including the ten
+previously published but locally uncommitted schedule-filter changes.
+No existing published change was reset.
+
+- Native macOS Debug build succeeded. Hosted suite: **16 passed, 0 failed,
+  0 skipped**, verified with xcresulttool (13 prior + 3 new).
+- New tests exercise the seven-civil-day window across DST, exact start/end
+  boundaries and exclusion of Published entries; direct `perform()` invocation
+  returns an Int from isolated synthetic SwiftData snapshots, reflects a committed
+  workflow change, and distinguishes zero from an unavailable workspace.
+  The intent itself does not mutate snapshots.
+- iOS/iPadOS Debug app and both test targets: **build-for-testing succeeded**
+  for generic arm64 iOS simulator, without booting a simulator.
+- Both app products contain `Metadata.appintents/extract.actionsdata` with
+  UpcomingScheduleCountIntent, Upcoming Content Count and the shortcut phrase.
+  This is build-time metadata extraction, not verified OS registration.
+- No system Shortcuts or Siri invocation, foreground/lock-screen authentication
+  test, physical device, new screenshot or Release archive was performed. Hosted
+  Mac tests use the existing in-memory DEBUG workspace and local ad-hoc signing
+  required by the test host; no distribution signing or entitlement changes.
+- The existing temporary SQLite sidecar cleanup warning (“vnode unlinked while
+  in use”, “invalidated open fd”) recurred in the old empty-workspace disk test;
+  all assertions passed.
+
+Ignored local evidence: `.build/StageIntentMacBuild.log`,
+`.build/StageIntentMacTests.log`, `.build/CreatorFlow-ScheduleIntent-MacTests.xcresult`,
+`.build/StageIntentiOSBuild.log`.
+
+Commands (Xcode 27 toolchain, jobs=2, low priority):
+
+```sh
+xcodebuild -project ContentPlanner.xcodeproj -scheme ContentPlannerMac \
+  -destination 'platform=macOS,arch=arm64' -jobs 2 CODE_SIGN_IDENTITY=- test
+
+xcodebuild -project ContentPlanner.xcodeproj -scheme ContentPlanner \
+  -destination 'generic/platform=iOS Simulator' -jobs 2 \
+  ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build-for-testing
+```
+
+No new user data, device settings, network traffic or personal content was
+accessed for this work. The prior screenshots/archives remain historical.

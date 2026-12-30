@@ -11,7 +11,9 @@ use the standard iOS/macOS system share sheet to export a brief. The application
 on your behalf or connects to Instagram. Sample content can be deleted,
 including example publication history; deleted fixtures do not return on relaunch.
 The schedule can focus on a workflow stage, and remembers that choice on
-the current device. All stages is the default.
+the current device. All stages is the default. An authenticated foreground App
+Intent returns a count of unpublished entries planned over seven calendar days,
+including today, without exposing draft contents.
 
 ## Screenshots
 
@@ -30,6 +32,8 @@ is claimed. See verification for tested scope.
 - Explicit editorial workflow rules, validation, immutable view snapshots and persistent identity.
 - Calendar-based presentation, app-local persisted stage filter and deterministic
   date grouping/selection-identity tests.
+- Native App Intents and App Shortcuts on both platforms, with a typed
+  aggregate result and unavailable-workspace fallback.
 - Durable local storage; no network, accounts, analytics, or platform credentials.
 - Original fictional vinyl-DJ editorial examples (not actual bookings or published posts) and a distinct dark visual identity.
 
@@ -61,19 +65,34 @@ xcodebuild -project ContentPlanner.xcodeproj -scheme ContentPlanner \
 Use an installed compatible simulator if that device isn't available. UI tests
 use isolated in-memory data; unit tests include a durable-store reopen check.
 
-The shared domain suite now contains 13 hosted tests. The updated native Mac
-suite passed all 13 and the iOS app/test targets compiled for the simulator
-without launching it. The earlier iOS baseline passed 13 tests (10 domain,
-3 UI); the updated iOS suite and new picker interaction have not been run.
-See [verification](Documentation/Verification.md).
+The shared hosted suite now contains 16 tests. The updated native Mac suite
+passed all 16 and the iOS app/test targets compiled without booting a simulator.
+Both build products contain extracted App Intents metadata. The new tests call
+the intent directly using isolated synthetic SwiftData; actual Shortcuts/Siri
+registration, system authentication, and system invocation are not verified.
+The earlier iOS baseline passed 13 tests (10 domain, 3 UI); the updated iOS suite
+and picker interaction have not been run. See [verification](Documentation/Verification.md).
+
+## App Shortcut
+
+After installing/running the app, look for **Upcoming Content Count** in Shortcuts,
+or try the declared phrase “Count upcoming content in CreatorFlow” when testing on
+a supported device. It requests foreground execution and local device authentication.
+The result is an integer count for today and the following six calendar days,
+excluding Published entries and independent of the current stage filter. It reads
+the already-open workspace; if unavailable, the action fails with instructions to
+open the app and retry. No caption, title, campaign, publication action, or external
+transfer is implemented. System-level discoverability and invocation remain manual checks.
 
 ## Privacy
 
 Content ideas, captions, dates and workflow information are stored locally.
 The nonsensitive stage preference uses this app's local UserDefaults; it is
 not synced between iOS and macOS or sent to any service.
+The intent only supplies the explicitly requested aggregate count to the system;
+it does not read or transmit draft text.
 The operating system may back up app data according to device settings. Export
 uses the system share sheet; the user chooses the receiving application or
 destination. This project is not affiliated with Instagram or Meta.
 
-Portfolio project by Vladislav Tugolukov.
+Vladislav Tugolukov — AI-assisted portfolio project with local verification.

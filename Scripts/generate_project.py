@@ -51,8 +51,8 @@ def configs(key, settings):
         ids.append(obj(key+".config."+name,"XCBuildConfiguration",buildSettings=s,name=name))
     return obj(key+".configs","XCConfigurationList",buildConfigurations=ids,defaultConfigurationIsVisible=0,defaultConfigurationName="Release")
 
-app_sources=[ref(s,s+".swift","sourcecode.swift") for s in ("ContentPlannerApp","Core","ContentView")]
-mac_sources=[app_sources[1]]+[ref(s,s+".swift","sourcecode.swift") for s in ("MacContentPlannerApp","MacContentView")]
+app_sources=[ref(s,s+".swift","sourcecode.swift") for s in ("ContentPlannerApp","Core","ContentView","ScheduleIntent")]
+mac_sources=[app_sources[1],app_sources[3]]+[ref(s,s+".swift","sourcecode.swift") for s in ("MacContentPlannerApp","MacContentView")]
 assets=ref("assets","Assets.xcassets","folder.assetcatalog")
 privacy=ref("privacy","PrivacyInfo.xcprivacy","text.xml")
 tests_sources=[ref(s,s+".swift","sourcecode.swift") for s in ("ContentPlannerTests","ContentPlannerUITests")]
@@ -62,7 +62,7 @@ ui_prod=product("ContentPlannerUITests",".xctest","wrapper.cfbundle")
 mac_prod=product("ContentPlannerMac",".app","wrapper.application")
 mac_test_prod=product("ContentPlannerMacTests",".xctest","wrapper.cfbundle")
 products=group("products",[app_prod,unit_prod,ui_prod,mac_prod,mac_test_prod],name="Products")
-main=group("main",[group("app",app_sources+mac_sources[1:]+[assets,privacy],path="ContentPlanner"),group("tests",tests_sources,path="Tests"),products])
+main=group("main",[group("app",app_sources+mac_sources[2:]+[assets,privacy],path="ContentPlanner"),group("tests",tests_sources,path="Tests"),products])
 project_id=sha256(b"project").hexdigest()[:24].upper()
 
 def target(name, kind, out, sources, resources, settings, dependencies):

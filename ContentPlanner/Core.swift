@@ -281,6 +281,18 @@ final class ContentStore {
             .map { ScheduleGroup(day: $0.day, items: $0.indices.map { items[$0] }) }
     }
 
+    /// Calendar-day window uses the same session calendar and injected clock as the store.
+    /// Intents return only a count, independent of presentation filters.
+    func upcomingUnpublishedCount() throws -> Int {
+        let today = calendar.startOfDay(for: now())
+        guard let end = calendar.date(byAdding: .day, value: 7, to: today) else {
+            throw ScheduleIntentError.calendarUnavailable
+        }
+        return items.count { item in
+            item.stage != .published && item.scheduledAt >= today && item.scheduledAt < end
+        }
+    }
+
     @discardableResult
     func create(title: String, format: ContentFormat, campaign: String, scheduledAt: Date, brief: String, caption: String) throws -> ContentItem {
         let draft = try ContentDraft(title: title, format: format, campaign: campaign, scheduledAt: scheduledAt, brief: brief, caption: caption)

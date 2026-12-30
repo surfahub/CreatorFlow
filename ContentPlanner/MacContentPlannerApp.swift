@@ -37,7 +37,7 @@ struct MacContentPlannerApp: App {
     }
 
     private static func makeStore() -> Result<ContentStore, Error> {
-        Result {
+        let result: Result<ContentStore, Error> = Result {
             let schema = Schema([StoredContentItem.self, WorkspaceMetadata.self])
             #if DEBUG
             let inMemory = ProcessInfo.processInfo.arguments.contains("--ui-testing")
@@ -51,6 +51,8 @@ struct MacContentPlannerApp: App {
             try store.seedIfNeeded()
             return store
         }
+        ScheduleIntentAccess.shared.store = try? result.get()
+        return result
     }
 
 }

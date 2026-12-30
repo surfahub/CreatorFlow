@@ -1,3 +1,4 @@
+import AppIntents
 import Foundation
 import SwiftData
 import Testing
@@ -265,4 +266,59 @@ struct ContentPlannerTests {
         #expect(preferences.visibleGroups(store.groups()).flatMap(\.items).map(\.id) == [item.id])
     }
 
+
+    @Test func upcomingCountUsesCivilDaysAndExcludesPublished() throws {
+        var local = Calendar(identifier: .gregorian)
+        local.timeZone = try #require(TimeZone(identifier: "America/Chicago"))
+        // March 14, 2027 crosses the daylight-saving boundary in this seven-day window.
+        let now = try #require(local.date(from: DateComponents(year: 2027, month: 3, day: 12, hour: 10)))
+        let today = local.startOfDay(for: now)
+        let end = try #require(local.date(byAdding: .day, value: 7, to: today))
+        let container = try ModelContainer(for: StoredContentItem.self, WorkspaceMetadata.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let store = try ContentStore(container: container, calendar: local, now: { now })
+        func add(_ date: Date) throws -> ContentItem {
+            try store.create(title: "Synthetic plan", format: .post, campaign: "", scheduledAt: date, brief: "", caption: "Synthetic")
+        }
+        _ = try add(today.addingTimeInterval(-1))
+        _ = try add(today)
+        _ = try add(end.addingTimeInterval(-1))
+        _ = try add(end)
+        let published = try add(today)
+        try ready(published, store: store)
+        try store.transition(published, to: .published)
+        #expect(end.timeIntervalSince(today) == 7 * 86_400 - 3_600)
+        #expect(try store.upcomingUnpublishedCount() == 2)
+    }
+
+    @Test func directIntentReturnsOnlyCountReflectingCurrentCommittedStore() async throws {
+        let store = try memoryStore()
+        let access = ScheduleIntentAccess()
+        access.store = store
+        try store.seedIfNeeded()
+        let before = store.items
+        let intent = UpcomingScheduleCountIntent(access: access)
+        let initial = try await intent.perform()
+        #expect(initial.value == 3)
+        #expect(store.items == before)
+        let item = try #require(store.items.first { $0.stage == .ready })
+        try store.transition(item, to: .published)
+        let updated = try await intent.perform()
+        #expect(updated.value == 2)
+        // A presentation filter is unrelated to this aggregate.
+        let preference = SchedulePreferences(defaults: nil)
+        preference.stage = .published
+        #expect(preference.visibleGroups(store.groups()).flatMap(\.items).count == 2)
+        #expect(try await intent.perform().value == 2)
+    }
+
+    @Test func directIntentFailsWhenWorkspaceUnavailableRatherThanReturningZero() async throws {
+        let access = ScheduleIntentAccess()
+        let intent = UpcomingScheduleCountIntent(access: access)
+        await #expect(throws: ScheduleIntentError.self) { try await intent.perform() }
+        let store = try memoryStore()
+        access.store = store
+        #expect(try await intent.perform().value == 0)
+        access.store = nil
+        await #expect(throws: ScheduleIntentError.self) { try await intent.perform() }
+    }
 }
